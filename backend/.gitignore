@@ -23,3 +23,6 @@ testrail.cfg
 .env
 .coverage
 htmlcov
+
+# Local uv project environment
+app/.venv/

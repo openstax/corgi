@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+# Python yq is installed as a uv tool, outside the app's synchronized venv.
+export PATH="${UV_TOOL_BIN_DIR:-$HOME/.local/bin}:$PATH"
+
+command -v yq >/dev/null || { echo "Python yq is missing; run scripts/install_app.sh first" >&2; exit 1; }
+command -v jq >/dev/null || { echo "jq must be installed by the host OS provisioning" >&2; exit 1; }
+
 ends-with() { [[ ${#2} -le ${#1} && "${1:$((${#1}-${#2}))}" == "$2" ]]; }
 starts-with() { [[ ${#2} -le ${#1} && "${1:0:${#2}}" == "$2" ]]; }
 

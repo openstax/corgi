@@ -138,18 +138,32 @@ backend server should reload with your latest changes.
 
 ### Run backend unit tests
 
-To run unit tests:
+The backend pins its Python minor version in `backend/app/.python-version` and
+the uv release in `backend/app/.uv-version`. Install that exact uv version and
+create the locked development environment once:
+
+```bash
+set -euo pipefail
+cd backend/app
+uv_version="$(< .uv-version)"
+curl -LsSf "https://astral.sh/uv/${uv_version}/install.sh" | sh
+export PATH="$HOME/.local/bin:$PATH"
+test "$(uv --version | awk '{print $2}')" = "$uv_version"
+uv sync --locked
+```
+
+Then run unit tests with uv:
 
 ```bash
 cd backend/app
-poetry run pytest tests/unit
+uv run --locked pytest tests/unit
 ```
 
 The unit tests use vcr to store response from GitHub. To update the test data:
 
 ```bash
 cd backend/app
-poetry run pytest tests/unit --init-test-data --github-token "<token>"
+uv run --locked pytest tests/unit --init-test-data --github-token "<token>"
 ```
 
 ### Run integration and UI tests
