@@ -171,14 +171,20 @@ uv run --locked pytest tests/unit --init-test-data --github-token "<token>"
 To run the tests execute:
 
 ```bash
-./corgi ui-tests <BASE_URL> <TOKEN>
+./corgi ui-tests <BASE_URL> --token <TOKEN>
 
 # Run UI tests on staging
 # IMPORTANT: no trailing slash
-./corgi ui-tests https://corgi-staging.ce.openstax.org <github-token>
+./corgi ui-tests https://corgi-staging.ce.openstax.org --token <github-token>
 
 # Run UI tests on localhost (see note)
-./corgi ui-tests http://host.docker.internal fake-token
+./corgi ui-tests http://host.docker.internal
+```
+
+To run a subset of UI tests, pass `--test-path`, for example:
+
+```bash
+./corgi ui-tests http://host.docker.internal --test-path ./tests/ui/test_home.py
 ```
 
 **NOTE**: `host.docker.internal` refers to the host machine's `localhost` instead of the container's (see [documentation](https://docs.docker.com/desktop/networking/#use-cases-and-workarounds-for-all-platforms) for more info). The ui tests will still fail if CORGI is running in leashed mode because of how the the github api calls are patched. If you want the ui tests to work locally, you will need to configure the
@@ -194,7 +200,7 @@ Start the stack as described above
 
 Run the reset-db command that is contained in the `manage.py` file.
 
-    docker-compose exec backend python manage.py reset-db
+    ./corgi compose-do dev exec backend python manage.py reset-db
 
 ### Migrations
 
@@ -204,11 +210,11 @@ Make sure the stack is running in development mode.
 
 Enter the backend Docker container:
 
-    docker-compose exec backend bash
+    ./corgi compose-do dev exec backend bash
 
 Create a revision:
 
-    docker-compose exec backend alembic revision --autogenerate -m "added new column X"
+    ./corgi generate-migration "added new column X"
 
 A new revision will be added in the [migration](./backend/app/migrations/versions) folder.
 
@@ -216,7 +222,7 @@ Open the file and ensure the changes are what you expect.
 
 Do the migration:
 
-    docker-compose exec alembic upgrade head
+    ./corgi compose-do dev exec backend alembic upgrade head
 
 ### Load testing for the backend (Under Construction)
 
@@ -243,7 +249,7 @@ make them.
 If you would like to run the documentation without the entire stack running you
 can do so by running:
 
-    docker-compose up docs
+    ./corgi compose-do dev up docs
 
 ### Editing The Docs
 
@@ -251,17 +257,16 @@ Edits are done in restructured text (rst).
 
 While editing, you can check the logs by running
 ```
-$ ./corgi docs logs
+$ ./corgi logs docs
 ```
 or
 ```
-$ ./corgi docs logs -f
+$ ./corgi logs -f docs
 ```
 
-If edits have been made to the Navigation and are not reflected, re-build the docker image:
+If edits have been made to the navigation and are not reflected, rebuild and restart the docs service:
 ```
-$ ./corgi build <stack-name>
-$ ./corgi start [stack-name]
+$ ./corgi compose-do dev up --build --detach docs
 ```
 
 ### Auto-generated docs
