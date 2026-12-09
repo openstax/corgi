@@ -48,15 +48,14 @@ The commands are:
     start-dev                   Start corgi in dev mode (requires oauth app, see README for more details)
     start-leashed               Start corgi in leashed mode (uses mocked GitHub API)
     create-jobs [TOKEN]         Creates sample jobs with each type and status (token is required in dev mode)
-    create-erd                  Creates an Entity-relationship diagram (ERD) using data int he CORGI database
+    create-erd                  Creates an Entity-relationship diagram (ERD) using data in the CORGI database
     build   <STACK_NAME>        Build all images in the stack
-    restart <STACK_NAME>        Restart all containers in the stack
     logs                        See logs (supports same options as docker compose logs)
-    ui-tests <BASE_URL> [TOKEN] Run UI tests (playwright) on BASE_URL. These can run without a github token
-                                on localhost, but otherwise a token with correct accesslevel is required (see README).
-                                You may optionally specify a subset of tests to run as the last positional argument.
-    unit-tests-backend          Run unit tests for backend inside a container. Updates snapshots. You may optionally
-                                specify a subset of tests to run as the last positional argument.
+    ui-tests <BASE_URL> [OPTIONS]
+                                Run UI tests (Playwright) on BASE_URL. Options: --token TOKEN and --test-path PATH.
+                                A GitHub token is required for authenticated environments (see README).
+    unit-tests-backend [OPTIONS]
+                                Run backend unit tests inside a container and update snapshots. Option: --test-path PATH.
     generate-migration          Shortcut for alembic revision --autogenerate -m (See README for more details)
     create-approved-books       Create some approved book entries from data in the database
     stop                        Stop corgi
@@ -140,7 +139,7 @@ ui-tests() {
             *)
                 {
                     echo "Usage:"
-                    echo "      ui-tests [OPTIONS]"
+                    echo "      ui-tests <BASE_URL> [OPTIONS]"
                     echo "Options:"
                     echo "      --token         GitHub token to use for tests"
                     echo "      --test-path     Path to targeted tests"

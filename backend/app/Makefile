@@ -15,10 +15,15 @@ clean-pyc: ## remove Python file artifacts
 	find . -name '*~' -exec rm -f {} +
 	find . -name '__pycache__' -exec rm -fr {} +
 
+.PHONY: check-uv
+check-uv:
+	@expected="$$(cat .uv-version)"; actual="$$(uv --version | awk '{print $$2}')"; \
+	  test "$$actual" = "$$expected" || { echo "Expected uv $$expected, found $$actual" >&2; exit 1; }
+
 .PHONY: install_main_requirements
-install_main_requirements:
-	pip install --exists-action=w -r requirements/main.txt
+install_main_requirements: check-uv
+	uv sync --locked --no-dev
 
 .PHONY: install_dev_requirements
-install_dev_requirements:
-	pip install --exists-action=w -r requirements/dev.txt
+install_dev_requirements: check-uv
+	uv sync --locked

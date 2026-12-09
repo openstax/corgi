@@ -15,17 +15,28 @@ app_path="$backend_path/app"
 
 cd "$app_path"
 
-# Created during pyenv and poetry setup in ansible
-source "$HOME/pyenv-init"
-source "$HOME/poetry-init"
+# Created during uv setup in ansible
+if [[ ! -r "$HOME/uv-init" ]]; then
+    echo "uv is not provisioned on this host; deploy a uv-enabled AMI first" >&2
+    exit 1
+fi
+source "$HOME/uv-init"
 
-# Update pip
-pip install -U pip
+expected_uv_version="$(< .uv-version)"
+actual_uv_version="$(uv --version | awk '{print $2}')"
+if [[ "$actual_uv_version" != "$expected_uv_version" ]]; then
+    echo "Expected uv $expected_uv_version, found $actual_uv_version" >&2
+    exit 1
+fi
 
-# Install exact versions from poetry.lock
-pip install -r <(poetry export -f requirements.txt)
+# Keep host-installed command line tools out of the app environment.
+export UV_TOOL_BIN_DIR="$HOME/.local/bin"
+export PATH="$UV_TOOL_BIN_DIR:$PATH"
 
-# Required by install_secrets.sh
-pip install yq
+# Sync an app-specific production environment from the committed lockfile.
+UV_PROJECT_ENVIRONMENT="$app_path/.venv" uv sync --project "$app_path" --locked --no-dev
+
+# Required by install_secrets.sh. yq also requires the OS jq executable.
+uv tool install --python "$app_path/.venv/bin/python" --upgrade 'yq==3.4.3'
 
 echo "Oll Korrect" >&2

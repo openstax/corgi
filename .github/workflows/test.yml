@@ -35,6 +35,15 @@ jobs:
           additional_files: ./corgi
           severity: error
 
+      - name: Install pinned uv and check lockfile
+        run: |
+          set -euo pipefail
+          uv_version="$(< backend/app/.uv-version)"
+          curl -LsSf "https://astral.sh/uv/${uv_version}/install.sh" | env UV_INSTALL_DIR="$RUNNER_TEMP/uv" UV_NO_MODIFY_PATH=1 sh
+          echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"
+          test "$("$RUNNER_TEMP/uv/uv" --version | awk '{print $2}')" = "$uv_version"
+          (cd backend/app && "$RUNNER_TEMP/uv/uv" lock --check)
+
       - name: Set up Docker
         uses: crazy-max/ghaction-setup-docker@v4
 
@@ -64,7 +73,14 @@ jobs:
           set -e
           # We ignore patch version for this comparison
           python_version_docker="$(./corgi compose-do dev exec backend python --version | cut -d' ' -f2 | cut -d. -f-2)"
-          python_version_repo="$(< .python-version)"
+          python_version_repo="$(< backend/app/.python-version)"
+          python_version_root="$(< .python-version)"
+          if [[ "$python_version_repo" != "$python_version_root" ]]; then
+            echo "Python pin mismatch:"
+            echo "App:    $python_version_repo"
+            echo "Root:   $python_version_root"
+            exit 1
+          fi
           if [[ "$python_version_repo" != "$python_version_docker" ]]; then
             echo "Python version mismatch:"
             echo "Repo:   $python_version_repo"

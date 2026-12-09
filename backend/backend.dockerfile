@@ -1,54 +1,74 @@
-FROM openstax/python3-base:latest as base
+FROM public.ecr.aws/lts/ubuntu:24.04_stable@sha256:e700eff42bffb30b0aa37029e5a9083745fbb1fa86420711b2c9639b51fc77f7 AS base
+
+ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update -qq \
  && apt-get install -y --no-install-recommends \
-    # required by psycopg2 at build and runtime
-    libpq-dev \
- && apt-get autoremove -y
+    ca-certificates \
+    curl \
+    libpq5 \
+    libxml2 \
+    libxslt1.1 \
+ && rm -rf /var/lib/apt/lists/*
 
-FROM openstax/python3-poetry:latest as dev-builder
+FROM base AS uv-base
 
-# Only include pyproject and poetry.lock in cache invalidation
-COPY ./app/pyproject.toml ./app/poetry.lock /build/
+COPY ./app/.uv-version ./app/.python-version /tmp/
+RUN set -eu; \
+  uv_version="$(cat /tmp/.uv-version)"; \
+  curl -LsSf "https://astral.sh/uv/${uv_version}/install.sh" -o /tmp/uv-install.sh; \
+  env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh /tmp/uv-install.sh; \
+  test "$(uv --version | awk '{print $2}')" = "$uv_version"
 
-# change working directory
+ENV UV_PYTHON_INSTALL_DIR=/opt/python \
+    UV_PYTHON_BIN_DIR=/opt/python/bin \
+    UV_PYTHON_CPYTHON_BUILD=20260718
+
+RUN set -eu; \
+  python_version="$(cat /tmp/.python-version)"; \
+  uv python install "$python_version" --install-dir /opt/python; \
+  uv python find --managed-python --resolve-links "$python_version" > /tmp/python-path
+
+FROM uv-base AS dev-builder
+
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never
+
+COPY ./app/pyproject.toml ./app/uv.lock ./app/.python-version ./app/.uv-version /build/
 WORKDIR /build
 
-# Create Virtualenv
-RUN python -m venv /opt/venv && \
-  . /opt/venv/bin/activate && \
-  pip install --no-cache-dir -U 'pip' && \
-  poetry install --no-root --no-interaction
+RUN python_path="$(cat /tmp/python-path)" && \
+  test "$("$python_path" -c 'import sys; print(".".join(map(str, sys.version_info[:2])))')" = "$(cat .python-version)" && \
+  uv sync --locked --python "$python_path"
 
-FROM openstax/python3-poetry:latest as prod-builder
+FROM uv-base AS prod-builder
 
-# copy files
-COPY ./app /build/
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never
 
-# change working directory
+COPY ./app/pyproject.toml ./app/uv.lock ./app/.python-version ./app/.uv-version /build/
 WORKDIR /build
 
-# Create Virtualenv
-RUN python -m venv /opt/venv && \
-  . /opt/venv/bin/activate && \
-  pip install --no-cache-dir -U 'pip' && \
-  poetry install --without dev --no-root --no-interaction
+RUN python_path="$(cat /tmp/python-path)" && \
+  test "$("$python_path" -c 'import sys; print(".".join(map(str, sys.version_info[:2])))')" = "$(cat .python-version)" && \
+  uv sync --locked --no-dev --python "$python_path"
 
-FROM base as dev-runner
+FROM base AS dev-runner
 
 # install wait-for-it
 # allows us to wait for specific services to be up before executing scripts
 RUN curl https://raw.githubusercontent.com/vishnubob/wait-for-it/54d1f0bfeb6557adf8a3204455389d0901652242/wait-for-it.sh \
   -o /usr/local/bin/wait-for-it && chmod a+x /usr/local/bin/wait-for-it
 
-# copy everything from /opt
+# Copy the exact managed Python used to create the virtual environment.
+COPY --from=uv-base /opt/python /opt/python
 COPY --from=dev-builder /opt/venv /opt/venv
 
-# make sure we use the virtualenv
-ENV PATH="/opt/venv/bin:$PATH"
+# Use the copied environment and its interpreter.
+ENV PATH="/opt/venv/bin:/opt/python/bin:$PATH"
 
 # add our app to the path
-ENV PYTHONPATH="/app:$PYTHONPATH"
+ENV PYTHONPATH="/app"
 
 COPY ./docker/start.sh /start.sh
 RUN chmod +x /start.sh
@@ -64,21 +84,22 @@ EXPOSE 80
 
 CMD ["/start.sh"]
 
-FROM base as prod-runner
+FROM base AS prod-runner
 
 # install wait-for-it
 # allows us to wait for specific services to be up before executing scripts
 RUN curl https://raw.githubusercontent.com/vishnubob/wait-for-it/54d1f0bfeb6557adf8a3204455389d0901652242/wait-for-it.sh \
   -o /usr/local/bin/wait-for-it && chmod a+x /usr/local/bin/wait-for-it
 
-# copy everything from /opt
+# Copy the exact managed Python used to create the virtual environment.
+COPY --from=uv-base /opt/python /opt/python
 COPY --from=prod-builder /opt/venv /opt/venv
 
-# make sure we use the virtualenv
-ENV PATH="/opt/venv/bin:$PATH"
+# Use the copied environment and its interpreter.
+ENV PATH="/opt/venv/bin:/opt/python/bin:$PATH"
 
 # add our app to the path
-ENV PYTHONPATH="/app:$PYTHONPATH"
+ENV PYTHONPATH="/app"
 
 COPY ./docker/start.sh /start.sh
 RUN chmod +x /start.sh
