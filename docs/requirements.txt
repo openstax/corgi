@@ -16,7 +16,7 @@ mistune==0.8.4
 packaging==23.1
 Pillow==13.0.0
 Pygments==2.16.1
-requests==2.31.0
+requests==2.33.0
 seqdiag==3.0.0
 six==1.16.0
 snowballstemmer==2.2.0
