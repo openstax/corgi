@@ -64,8 +64,7 @@ RUN set -eu; \
   test "$(uv --version | awk '{print $2}')" = "$uv_version"
 
 ENV UV_PYTHON_INSTALL_DIR=/opt/python \
-    UV_PYTHON_BIN_DIR=/opt/python/bin \
-    UV_PYTHON_CPYTHON_BUILD=20260718
+    UV_PYTHON_BIN_DIR=/opt/python/bin
 
 RUN set -eu; \
   python_version="$(cat /tmp/.python-version)"; \

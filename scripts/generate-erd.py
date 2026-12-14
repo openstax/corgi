@@ -11,19 +11,13 @@ from sqlalchemy.orm import joinedload
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("generate-erd")
 
-# Fallback for custom SQLAlchemy types that don't implement python_type
-type_map = {
-    "DateTimeUTC": "datetime",
-}
-
 
 def _sa_type_name(col_type) -> str:
     """Return a Python type name for a SQLAlchemy column type."""
     try:
         return col_type.python_type.__name__
     except NotImplementedError:
-        sa_name = col_type.__class__.__name__
-        return type_map.get(sa_name, sa_name)
+        return col_type.__class__.__name__
 
 
 @dataclass

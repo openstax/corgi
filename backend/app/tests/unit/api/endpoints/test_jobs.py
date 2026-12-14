@@ -1,6 +1,9 @@
 import pytest
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 from app.data_models.models import Job, JobMin
+from app.db.schema import Jobs
 
 
 @pytest.mark.unit
@@ -70,7 +73,7 @@ def test_check_jobs_no_query(
 
 @pytest.mark.unit
 @pytest.mark.nondestructive
-@pytest.mark.parametrize("status_id,return_count", [("1", 1), ("3", 0)])
+@pytest.mark.parametrize("status_id,return_count", [(1, 1), (3, 0)])
 def test_check_jobs_with_status_id(
     monkeypatch,
     testclient_with_session,
@@ -84,9 +87,7 @@ def test_check_jobs_with_status_id(
         assert limit == 20
         assert "status_id" in kwargs
         assert kwargs["status_id"] == status_id
-        return [
-            j for j in [fake_data.FAKE_JOB] if j.status_id == int(status_id)
-        ]
+        return [j for j in [fake_data.FAKE_JOB] if j.status_id == status_id]
 
     mock_jobs_service.get_items_by = get_items_by
 
@@ -107,7 +108,7 @@ def test_check_jobs_with_status_id(
 
 @pytest.mark.unit
 @pytest.mark.nondestructive
-@pytest.mark.parametrize("job_type_id,return_count", [("3", 1), ("1", 0)])
+@pytest.mark.parametrize("job_type_id,return_count", [(3, 1), (1, 0)])
 def test_check_jobs_with_job_type(
     monkeypatch,
     testclient_with_session,
@@ -121,9 +122,7 @@ def test_check_jobs_with_job_type(
         assert limit == 20
         assert "job_type_id" in kwargs
         assert kwargs["job_type_id"] == job_type_id
-        return [
-            j for j in [fake_data.FAKE_JOB] if j.job_type_id == int(job_type_id)
-        ]
+        return [j for j in [fake_data.FAKE_JOB] if j.job_type_id == job_type_id]
 
     mock_jobs_service.get_items_by = get_items_by
 
@@ -140,6 +139,46 @@ def test_check_jobs_with_job_type(
     if return_count > 0:
         first = payload[0]
         assert JobMin(**first) == JobMin.model_validate(fake_data.FAKE_JOB)
+
+
+@pytest.mark.unit
+@pytest.mark.nondestructive
+def test_check_jobs_filters_compile_to_integer_binds(
+    monkeypatch, testclient_with_session, mock_jobs_service
+):
+    """Filters from the query string must be ints, or psycopg 3 sends VARCHAR
+    and Postgres rejects `integer = character varying`"""
+    captured = {}
+
+    def get_items_by(db, *, skip=0, limit=100, **kwargs):
+        captured.update(kwargs)
+        return []
+
+    mock_jobs_service.get_items_by = get_items_by
+    monkeypatch.setattr(
+        "app.api.endpoints.jobs.jobs_service", mock_jobs_service
+    )
+
+    response = testclient_with_session.get(
+        "/api/jobs/check?status_id=1&job_type_id=3"
+    )
+    assert response.status_code == 200
+    assert captured == {"status_id": 1, "job_type_id": 3}
+
+    sql = str(
+        sa.select(Jobs)
+        .filter_by(**captured)
+        .compile(dialect=postgresql.dialect())
+    )
+    assert "::VARCHAR" not in sql
+
+
+@pytest.mark.unit
+@pytest.mark.nondestructive
+@pytest.mark.parametrize("param", ["status_id", "job_type_id"])
+def test_check_jobs_rejects_non_integer_filters(testclient_with_session, param):
+    response = testclient_with_session.get(f"/api/jobs/check?{param}=abc")
+    assert response.status_code == 422
 
 
 @pytest.mark.unit

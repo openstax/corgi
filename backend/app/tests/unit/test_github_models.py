@@ -10,5 +10,5 @@ def test_github_repo_model():
         {"name": "test", "databaseId": 1, "viewerPermission": "WRITE"}
     )
     assert model.name == "test"
-    assert model.database_id == "1"
+    assert model.database_id == 1
     assert model.viewer_permission == "WRITE"

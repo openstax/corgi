@@ -14,6 +14,10 @@ class DateTimeUTC(sa.types.TypeDecorator):
     impl = sa.DateTime
     cache_ok = True
 
+    @property
+    def python_type(self):
+        return datetime
+
     def process_bind_param(self, value, dialect):
         # Convert values to utc or fail
         if isinstance(value, datetime) and (
