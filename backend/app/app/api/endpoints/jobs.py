@@ -115,8 +115,8 @@ def list_job_page(
 
 @router.get("/check", response_model=List[JobMin])
 def check(
-    job_type_id: Optional[str] = None,
-    status_id: Optional[str] = None,
+    job_type_id: Optional[int] = None,
+    status_id: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
     filter_by = {}
