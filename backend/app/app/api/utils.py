@@ -28,7 +28,7 @@ def async_memoize_timed(ttl: int, maxsize=25):
             new_hash = hash(
                 (point_in_time, args, tuple(sorted(kwargs.items())))
             )
-            result = results.get(new_hash, None)
+            result = results.get(new_hash)
             if result is None:
                 result = await f(*args, **kwargs)
                 pair = (new_hash, result)
